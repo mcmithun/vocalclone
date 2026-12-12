@@ -1,0 +1,90 @@
+{
+  "audio": {
+    "sample_rate": 24000,
+    "crossfade_ms": 15,
+    "seed": 42,
+    "peak_limit_db": -1.0
+  },
+  "voices": {
+    "en": {
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+      "fallback_model": "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16",
+      "license": "Apache-2.0",
+      "language": "English",
+      "lang_code": "english",
+      "min_temperature": 0.72,
+      "retry_on_cutoff": true,
+      "cutoff_tail_rms": 0.035,
+      "max_cutoff_retries": 2,
+      "ref_audio": "ref_samples/ref_en.wav",
+      "style_ref_pattern": "ref_samples/ref_en_{style}.wav",
+      "ref_text": "Replace with the exact verbatim transcript of your English reference recording."
+    },
+    "ml": {
+      "model": "mlx-community/OmniVoice-8bit",
+      "license": "CC-BY-NC-4.0 (weights) / Apache-2.0 (code)",
+      "language": "Malayalam",
+      "lang_code": "ml",
+      "use_ref_audio": true,
+      "trim_trailing_silence": true,
+      "ref_audio": "ref_samples/ref_ml.wav",
+      "style_ref_pattern": "ref_samples/ref_ml_{style}.wav",
+      "ref_text": "Replace with the exact verbatim transcript of your Malayalam reference recording."
+    }
+  },
+  "presets": {
+    "simple": {
+      "instruct": "Speak in a natural, clear, balanced, everyday conversational tone.",
+      "speed": 1.0,
+      "temperature": 0.65,
+      "exaggeration": 0.35,
+      "dsp": { "gain_db": 0.0, "compression": 0.0, "tilt_db": 0.0 }
+    },
+    "soft": {
+      "instruct": "Speak softly, gently, and warmly with a relaxed, intimate delivery.",
+      "speed": 0.92,
+      "temperature": 0.6,
+      "exaggeration": 0.3,
+      "dsp": { "gain_db": -2.5, "compression": 0.15, "tilt_db": -2.2 }
+    },
+    "tough": {
+      "instruct": "Speak in a gritty, firm, resolute, no-nonsense tone with grounded conviction.",
+      "speed": 0.94,
+      "temperature": 0.78,
+      "exaggeration": 0.7,
+      "dsp": { "gain_db": 1.2, "compression": 0.45, "tilt_db": 1.8 }
+    },
+    "strong": {
+      "instruct": "Speak with bold, commanding authority, resonant projection, and confident emphasis.",
+      "speed": 0.97,
+      "temperature": 0.75,
+      "exaggeration": 0.78,
+      "dsp": { "gain_db": 1.8, "compression": 0.5, "tilt_db": 1.5 }
+    },
+    "calm": {
+      "instruct": "Speak calmly, steadily, and soothingly with an unhurried, composed cadence.",
+      "speed": 0.88,
+      "temperature": 0.55,
+      "exaggeration": 0.25,
+      "dsp": { "gain_db": -1.2, "compression": 0.2, "tilt_db": -1.5 }
+    },
+    "energetic": {
+      "instruct": "Speak with high energy, bright enthusiasm, and lively expressive pacing.",
+      "speed": 1.08,
+      "temperature": 0.85,
+      "exaggeration": 0.82,
+      "dsp": { "gain_db": 1.2, "compression": 0.3, "tilt_db": 2.4 }
+    },
+    "serious": {
+      "instruct": "Speak in a serious, measured, authoritative, and focused tone with deliberate weight.",
+      "speed": 0.93,
+      "temperature": 0.58,
+      "exaggeration": 0.45,
+      "dsp": { "gain_db": 0.5, "compression": 0.35, "tilt_db": -0.5 }
+    }
+  },
+  "inline_speed_tags": {
+    "slow": 0.84,
+    "fast": 1.18
+  }
+}

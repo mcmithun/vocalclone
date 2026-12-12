@@ -1,0 +1,25 @@
+# Virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Personal voice recordings, renders, and local scripts
+ref_samples/*.wav
+ref_samples/*.m4a
+ref_samples/*.mp3
+ref_samples/*.flac
+ref_samples/*.ogg
+ref_samples/*.webm
+ref_samples/*.ref_text
+output/
+scripts/
+
+# Studio runtime data & secrets
+data/
+studio.db
+studio.db-wal
+studio.db-shm
+.env
+.env.local
+voices.json

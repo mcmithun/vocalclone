@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyVoice Studio — Local MLX Voice Cloning</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="console-header">
+      <div class="brand">
+        <span class="brand-led" id="gpu-led" aria-hidden="true"></span>
+        <div>
+          <h1 class="brand-title">MyVoice Studio</h1>
+          <p class="brand-sub">Apple Silicon MLX Voice Cloning</p>
+        </div>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="Studio views">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="studio">Studio</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="voices">Voice Library</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="settings">Settings &amp; API</button>
+      </nav>
+
+      <div class="hardware-status">
+        <div class="status-pill" id="model-status-pill" title="Active MLX model in unified memory">
+          <span class="status-label">MLX</span>
+          <span class="status-value" id="loaded-model-name">Idle</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-unload-model" title="Unload model from GPU/RAM">
+          Unload
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- ═══════════════ STUDIO TAB ═══════════════ -->
+      <section class="tab-panel active" id="panel-studio" role="tabpanel">
+        <div class="studio-grid">
+          <!-- Left: Script Director & Editor -->
+          <div class="studio-main">
+            <div class="module-card">
+              <div class="module-header">
+                <label class="sr-only" for="job-title">Take title</label>
+                <input
+                  type="text"
+                  id="job-title"
+                  class="title-input"
+                  placeholder="Untitled take (e.g. Evening News Bulletin)"
+                />
+                <span class="mono-meta" id="script-stats">0 words</span>
+              </div>
+
+              <div class="genre-strip" id="genre-pills" role="group" aria-label="Delivery genre">
+                <!-- Populated dynamically -->
+              </div>
+
+              <div class="tag-toolbar" role="toolbar" aria-label="Inline modulation tags">
+                <span class="toolbar-label">Insert inline tag:</span>
+                <button type="button" class="tag-chip" data-tag="simple">[simple]</button>
+                <button type="button" class="tag-chip" data-tag="serious">[serious]</button>
+                <button type="button" class="tag-chip" data-tag="strong">[strong]</button>
+                <button type="button" class="tag-chip" data-tag="soft">[soft]</button>
+                <button type="button" class="tag-chip" data-tag="calm">[calm]</button>
+                <button type="button" class="tag-chip" data-tag="energetic">[energetic]</button>
+                <button type="button" class="tag-chip" data-tag="tough">[tough]</button>
+                <span class="toolbar-sep" aria-hidden="true"></span>
+                <button type="button" class="tag-chip tag-speed" data-tag="slow">[slow]</button>
+                <button type="button" class="tag-chip tag-speed" data-tag="fast">[fast]</button>
+                <span class="toolbar-sep" aria-hidden="true"></span>
+                <button type="button" class="tag-chip tag-pause" data-pause="500ms">+500ms</button>
+                <button type="button" class="tag-chip tag-pause" data-pause="1s">+1s</button>
+              </div>
+
+              <label class="sr-only" for="script-editor">Narration script</label>
+              <textarea
+                id="script-editor"
+                class="script-well"
+                rows="13"
+                placeholder="Paste raw text or write a directed script using [serious]...[/serious] and [pause 600ms] tags..."
+              ></textarea>
+
+              <div class="editor-actions">
+                <div class="action-group">
+                  <button type="button" class="btn btn-secondary" id="btn-auto-split" title="Clean markdown and split sentences over 18 words">
+                    Auto-Split (&le;18w)
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="btn-preview-segments">
+                    Dry-Run Preview
+                  </button>
+                </div>
+                <div class="action-group">
+                  <span class="mono-meta" id="active-llm-badge">LLM: Not set</span>
+                  <input
+                    type="text"
+                    id="director-notes"
+                    class="notes-input"
+                    placeholder="Optional direction (e.g. crisp BBC tone)"
+                  />
+                  <button type="button" class="btn btn-director" id="btn-direct-llm" title="Format raw text with your configured local/BYOK LLM and preview segments">
+                    Format with LLM
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dry-run segment preview -->
+            <div class="module-card hidden" id="preview-card">
+              <div class="module-header">
+                <h2 class="module-title">Dry-Run Segment Plan</h2>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-close-preview">Hide</button>
+              </div>
+              <div id="preview-summary" class="mono-meta preview-summary"></div>
+              <ol class="segment-list" id="segment-list"></ol>
+            </div>
+          </div>
+
+          <!-- Right: Controls Rack & Takes History -->
+          <aside class="studio-rack">
+            <div class="module-card">
+              <div class="module-header">
+                <h2 class="module-title">Voice &amp; Delivery</h2>
+                <span class="badge" id="voice-license-badge">Apache-2.0</span>
+              </div>
+
+              <div class="license-notice hidden" id="nc-notice" role="status">
+                Non-commercial model weights (CC-BY-NC-4.0). Use for personal / non-commercial audio only.
+              </div>
+
+              <div class="form-field">
+                <label for="voice-select">Voice Profile</label>
+                <select id="voice-select"></select>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="style-select">Base Style</label>
+                  <select id="style-select">
+                    <option value="simple">Simple</option>
+                    <option value="serious">Serious</option>
+                    <option value="strong">Strong</option>
+                    <option value="soft">Soft</option>
+                    <option value="calm">Calm</option>
+                    <option value="energetic">Energetic</option>
+                    <option value="tough">Tough</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="checkbox-inline" for="chk-auto-split">
+                    <input type="checkbox" id="chk-auto-split" />
+                    <span>Auto-split on render</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="speed-slider">Speed</label>
+                  <span class="mono-val" id="speed-val">1.00&times;</span>
+                </div>
+                <input type="range" id="speed-slider" min="0.75" max="1.30" step="0.01" value="1.00" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="emphasis-slider">Emphasis</label>
+                  <span class="mono-val" id="emphasis-val">0.50</span>
+                </div>
+                <input type="range" id="emphasis-slider" min="0.00" max="1.00" step="0.05" value="0.50" />
+              </div>
+
+              <details class="advanced-drawer">
+                <summary>Advanced / Pro Controls</summary>
+                <div class="advanced-body">
+                  <div class="form-row-2">
+                    <div class="form-field">
+                      <label for="adv-temp">Temperature (blank = preset)</label>
+                      <input type="number" id="adv-temp" min="0.25" max="1.25" step="0.02" placeholder="Auto" />
+                    </div>
+                    <div class="form-field">
+                      <label for="adv-seed">Seed</label>
+                      <input type="number" id="adv-seed" min="0" step="1" value="42" />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-field">
+                      <label for="adv-crossfade">Crossfade (ms)</label>
+                      <input type="number" id="adv-crossfade" min="0" max="100" step="5" value="15" />
+                    </div>
+                    <div class="form-field">
+                      <label for="adv-max-chars">Max Chunk Chars</label>
+                      <input type="number" id="adv-max-chars" min="60" max="300" step="10" value="160" />
+                    </div>
+                  </div>
+                  <div class="form-row-3">
+                    <div class="form-field">
+                      <label for="adv-gain">Gain dB</label>
+                      <input type="number" id="adv-gain" min="-6" max="6" step="0.2" placeholder="Preset" />
+                    </div>
+                    <div class="form-field">
+                      <label for="adv-comp">Comp</label>
+                      <input type="number" id="adv-comp" min="0" max="0.85" step="0.05" placeholder="Preset" />
+                    </div>
+                    <div class="form-field">
+                      <label for="adv-tilt">Tilt dB</label>
+                      <input type="number" id="adv-tilt" min="-4" max="4" step="0.2" placeholder="Preset" />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <label class="checkbox-inline" for="adv-retry">
+                      <input type="checkbox" id="adv-retry" checked />
+                      <span>Cutoff auto-retry</span>
+                    </label>
+                    <label class="checkbox-inline" for="adv-nodsp">
+                      <input type="checkbox" id="adv-nodsp" />
+                      <span>Bypass DSP</span>
+                    </label>
+                  </div>
+                </div>
+              </details>
+
+              <button type="button" class="btn btn-primary btn-render" id="btn-render">
+                Render Voice Take
+              </button>
+            </div>
+
+            <!-- Job Queue & History -->
+            <div class="module-card">
+              <div class="module-header">
+                <h2 class="module-title">Takes &amp; Queue</h2>
+                <span class="mono-meta" id="queue-meta">0 takes</span>
+              </div>
+              <div class="jobs-list" id="jobs-list">
+                <p class="empty-state">No takes rendered yet. Write or paste a script and click Render Voice Take.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ═══════════════ VOICE LIBRARY TAB ═══════════════ -->
+      <section class="tab-panel" id="panel-voices" role="tabpanel">
+        <div class="voices-layout">
+          <div class="module-card">
+            <div class="module-header">
+              <h2 class="module-title">Saved Voices</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-new-voice">+ New Voice</button>
+            </div>
+            <div class="voice-cards" id="voice-cards"></div>
+          </div>
+
+          <div class="module-card">
+            <div class="module-header">
+              <h2 class="module-title" id="voice-form-title">Create / Edit Voice Profile</h2>
+            </div>
+            <form id="voice-form" class="voice-form">
+              <input type="hidden" id="vf-id" />
+              <div class="form-field">
+                <label for="vf-name">Voice Name</label>
+                <input type="text" id="vf-name" required placeholder="e.g. My News Anchor Voice" />
+              </div>
+              <div class="form-field">
+                <label for="vf-model-preset">Model &amp; Language Preset</label>
+                <select id="vf-model-preset"></select>
+              </div>
+              <div class="form-row-3">
+                <div class="form-field">
+                  <label for="vf-lang-key">Short Key</label>
+                  <input type="text" id="vf-lang-key" value="en" required />
+                </div>
+                <div class="form-field">
+                  <label for="vf-language">Language</label>
+                  <input type="text" id="vf-language" value="English" required />
+                </div>
+                <div class="form-field">
+                  <label for="vf-lang-code">Engine Code</label>
+                  <input type="text" id="vf-lang-code" value="english" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="vf-model">MLX Model ID</label>
+                  <input type="text" id="vf-model" required />
+                </div>
+                <div class="form-field">
+                  <label for="vf-license">License</label>
+                  <input type="text" id="vf-license" value="Apache-2.0" />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label>Reference Audio (10–20s clean speech — auto-prepped via ffmpeg)</label>
+                <div class="ref-capture-row">
+                  <input type="file" id="vf-audio-file" accept="audio/*" />
+                  <button type="button" class="btn btn-record" id="btn-mic-record">Record Mic</button>
+                </div>
+                <div class="mono-meta" id="mic-status"></div>
+                <audio id="mic-preview" class="audio-player hidden" controls></audio>
+              </div>
+
+              <div class="form-field">
+                <label for="vf-ref-text">Verbatim Reference Transcript</label>
+                <textarea
+                  id="vf-ref-text"
+                  rows="3"
+                  placeholder="Type the exact words spoken in your reference recording..."
+                ></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Voice Profile</button>
+                <button type="button" class="btn btn-ghost" id="btn-reset-voice-form">Reset</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ SETTINGS & API TAB ═══════════════ -->
+      <section class="tab-panel" id="panel-settings" role="tabpanel">
+        <div class="settings-layout">
+          <div class="module-card">
+            <div class="module-header">
+              <h2 class="module-title">Runtime &amp; BYOK LLM Director</h2>
+            </div>
+            <form id="settings-form" class="voice-form">
+              <div class="form-field">
+                <label for="set-idle">Auto-unload MLX model after idle (minutes, 0 = keep loaded)</label>
+                <input type="number" id="set-idle" min="0" max="240" value="15" />
+              </div>
+
+              <hr class="divider" />
+              <p class="help-text">
+                Optional: Connect any OpenAI-compatible LLM (local Ollama, Gemini, OpenAI, OpenRouter) to enable the
+                <strong>Direct with LLM</strong> button in the Studio editor. Leave blank to stay 100% offline.
+              </p>
+
+              <div class="llm-presets">
+                <button type="button" class="tag-chip" data-llm="llama-swap">llama-swap (Local)</button>
+                <button type="button" class="tag-chip" data-llm="ollama">Ollama (Local)</button>
+                <button type="button" class="tag-chip" data-llm="openai">OpenAI</button>
+                <button type="button" class="tag-chip" data-llm="gemini">Gemini</button>
+                <button type="button" class="tag-chip" data-llm="openrouter">OpenRouter</button>
+              </div>
+
+              <div class="form-field">
+                <label for="set-llm-url">Base URL</label>
+                <div class="ref-capture-row">
+                  <input type="url" id="set-llm-url" placeholder="http://localhost:8080/v1" />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-fetch-models" title="Instant GET /v1/models without loading weights">
+                    Fetch Models
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-field hidden" id="fetched-models-wrap">
+                <label for="set-llm-model-select">Available Server Models</label>
+                <select id="set-llm-model-select"></select>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="set-llm-model">Model Name</label>
+                  <input type="text" id="set-llm-model" placeholder="Pick fetched model or type ID" />
+                </div>
+                <div class="form-field">
+                  <label for="set-llm-key">API Key <span class="mono-meta" id="key-status"></span></label>
+                  <input type="password" id="set-llm-key" placeholder="Optional for local servers" autocomplete="off" />
+                </div>
+              </div>
+
+              <div class="llm-test-status hidden" id="llm-test-status" role="status"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+                <button type="button" class="btn btn-director" id="btn-test-llm" title="Send a tiny chat ping to verify the selected model loads and responds">
+                  Test Selected Model
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="module-card">
+            <div class="module-header">
+              <h2 class="module-title">Hermes (Docker) &amp; Agent HTTP API</h2>
+            </div>
+            <p class="help-text">
+              Server listens on <code>127.0.0.1:8765</code>. From inside Docker on macOS (Hermes), reach it at
+              <code>http://host.docker.internal:8765</code>.
+            </p>
+            <pre class="code-block"><code># 1. Submit async render job
+curl -s -X POST http://host.docker.internal:8765/api/jobs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Morning Brief",
+    "voice_id": "en",
+    "genre": "news_anchor",
+    "auto_split": true,
+    "script": "[strong]Breaking update.[/strong] [pause 600ms] [serious]Markets opened higher today.[/serious]"
+  }'
+
+# 2. Poll job status until status == "done"
+curl -s http://host.docker.internal:8765/api/jobs/&lt;job_id&gt;
+
+# 3. Download finished 24kHz WAV
+curl -s -o output.wav http://host.docker.internal:8765/api/jobs/&lt;job_id&gt;/audio</code></pre>
+            <p class="help-text">
+              A ready-to-copy Hermes skill is included at <code>integrations/hermes/SKILL.md</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
