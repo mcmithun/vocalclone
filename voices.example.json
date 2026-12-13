@@ -27,6 +27,7 @@
       "lang_code": "ml",
       "use_ref_audio": true,
       "trim_trailing_silence": true,
+      "duration_scale": 0.88,
       "ref_audio": "ref_samples/ref_ml.wav",
       "style_ref_pattern": "ref_samples/ref_ml_{style}.wav",
       "ref_text": "Replace with the exact verbatim transcript of your Malayalam reference recording."

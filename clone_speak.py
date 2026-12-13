@@ -476,6 +476,12 @@ def generate_speech_chunk(
                 kwargs["ref_audio"] = str(ref_audio)
             if "ref_text" in explicit_params and ref_text:
                 kwargs["ref_text"] = ref_text
+            if "ref_audio_max_duration_s" in explicit_params:
+                try:
+                    ref_dur = float(sf.info(str(ref_audio)).duration)
+                    kwargs["ref_audio_max_duration_s"] = max(10.0, math.ceil(ref_dur) + 1.0)
+                except Exception:
+                    kwargs["ref_audio_max_duration_s"] = 30.0
         elif "voice" in explicit_params and voice_cfg.get("voice"):
             kwargs["voice"] = str(voice_cfg["voice"])
         if "temperature" in explicit_params:
@@ -497,6 +503,15 @@ def generate_speech_chunk(
             kwargs["language"] = voice_cfg["language"]
         if "verbose" in explicit_params:
             kwargs["verbose"] = False
+        if "duration_s" in explicit_params and voice_cfg.get("duration_scale") is not None:
+            try:
+                from mlx_audio.tts.models.omnivoice.duration import RuleDurationEstimator
+
+                est = RuleDurationEstimator()
+                raw_tok = est.estimate_duration(prompt_text, "Nice to meet you.", 25)
+                kwargs["duration_s"] = max(0.8, (raw_tok / 25.0) * float(voice_cfg["duration_scale"]))
+            except Exception:
+                pass
         if "max_tokens" in explicit_params and voice_cfg.get("tokens_per_char"):
             tpc = int(voice_cfg["tokens_per_char"])
             lo = int(voice_cfg.get("min_max_tokens", 600))

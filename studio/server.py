@@ -60,6 +60,7 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "extra": {
             "use_ref_audio": True,
             "trim_trailing_silence": True,
+            "duration_scale": 0.88,
         },
     },
 ]
